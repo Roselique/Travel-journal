@@ -15,6 +15,8 @@ const STATUS_ORDER: ActivityStatus[] = ['planned', 'idea', 'done']
 // collide with a real category's id.
 const MUSTDO_GROUP_KEY = '__mustdo__'
 
+const NO_NEIGHBOURHOOD = 'No neighbourhood set'
+
 // Shared row content for an ungrouped/grouped activity. `compact` switches
 // from the wide "content left, controls right" row (used for ungrouped
 // activities and category headers) to a narrow stacked card (used for
@@ -292,6 +294,86 @@ function CategoryEditFields({
   )
 }
 
+// A read-only grouping block (no rename/delete, unlike a real category) for
+// an auto-computed group of activities - used by the "Must do" group and by
+// the "by neighbourhood" view, where the grouping key isn't a real Activity.
+function VirtualCategoryBlock({
+  title,
+  items,
+  categoryOptions,
+  collapsed,
+  onToggleCollapse,
+  onStatusChange,
+  onParentChange,
+  onToggleMustDo,
+  onDelete,
+  onEdit,
+  className,
+}: {
+  title: string
+  items: Activity[]
+  categoryOptions: Activity[]
+  collapsed: boolean
+  onToggleCollapse: () => void
+  onStatusChange: (id: string, status: ActivityStatus) => void
+  onParentChange: (id: string, parentId: string) => void
+  onToggleMustDo: (id: string) => void
+  onDelete: (id: string) => void
+  onEdit: (
+    id: string,
+    patch: {
+      title: string
+      notes: string
+      date: string
+      time: string
+      endTime: string
+      price: string
+      district: string
+      transportHub: string
+      walkTime: string
+    },
+  ) => void
+  className?: string
+}) {
+  if (items.length === 0) return null
+  return (
+    <div className={`activity-category ${className ?? ''}`}>
+      <div className="activity-item activity-category-header">
+        <button
+          type="button"
+          className="chevron-btn"
+          onClick={onToggleCollapse}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand category' : 'Collapse category'}
+        >
+          <span className={`chevron ${collapsed ? 'collapsed' : ''}`}>▾</span>
+        </button>
+        <div className="activity-main">
+          <div className="activity-title">{title}</div>
+        </div>
+      </div>
+      {!collapsed && (
+        <div className="activity-grid">
+          {items.map((child) => (
+            <div key={child.id} className={`activity-card status-${child.status}`}>
+              <ActivityRow
+                activity={child}
+                compact
+                categoryOptions={categoryOptions}
+                onStatusChange={(s) => onStatusChange(child.id, s)}
+                onParentChange={(p) => onParentChange(child.id, p)}
+                onToggleMustDo={() => onToggleMustDo(child.id)}
+                onDelete={() => onDelete(child.id)}
+                onEdit={(patch) => onEdit(child.id, patch)}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function ActivitiesTab() {
   const pins = useTravelStore((s) => s.pins)
   const activities = useTravelStore((s) => s.activities)
@@ -303,6 +385,7 @@ export default function ActivitiesTab() {
     pins[0]?.id ?? null,
   )
   const [locationSearch, setLocationSearch] = useState('')
+  const [groupBy, setGroupBy] = useState<'category' | 'neighbourhood'>('category')
 
   const [categoryTitle, setCategoryTitle] = useState('')
   const [categoryNotes, setCategoryNotes] = useState('')
@@ -384,6 +467,28 @@ export default function ActivitiesTab() {
     () => pinActivities.filter((a) => a.mustDo && !a.isCategory),
     [pinActivities],
   )
+
+  // Groups every non-category activity by its free-text district/neighbourhood
+  // field, so the same activities can be browsed a second way besides their
+  // (unrelated) category. Unnamed ones land in one bucket at the end rather
+  // than being scattered or hidden.
+  const neighbourhoodGroups = useMemo(() => {
+    const map = new Map<string, Activity[]>()
+    for (const a of pinActivities) {
+      if (a.isCategory) continue
+      const key = a.district.trim() || NO_NEIGHBOURHOOD
+      const list = map.get(key)
+      if (list) list.push(a)
+      else map.set(key, [a])
+    }
+    const named = [...map.entries()]
+      .filter(([name]) => name !== NO_NEIGHBOURHOOD)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+    const unnamed: [string, Activity[]][] = map.has(NO_NEIGHBOURHOOD)
+      ? [[NO_NEIGHBOURHOOD, map.get(NO_NEIGHBOURHOOD)!]]
+      : []
+    return [...named, ...unnamed]
+  }, [pinActivities])
 
   const groupedLocations = useMemo(() => {
     const q = locationSearch.trim().toLowerCase()
@@ -628,63 +733,63 @@ export default function ActivitiesTab() {
               <p className="empty">No activities planned yet.</p>
             )}
 
-            {mustDoChildren.length > 0 && (
-              <div className="activity-category mustdo-category">
-                <div className="activity-item activity-category-header">
-                  <button
-                    type="button"
-                    className="chevron-btn"
-                    onClick={() => toggleGroup(MUSTDO_GROUP_KEY)}
-                    aria-expanded={!collapsedGroups.has(MUSTDO_GROUP_KEY)}
-                    aria-label={
-                      collapsedGroups.has(MUSTDO_GROUP_KEY)
-                        ? 'Expand category'
-                        : 'Collapse category'
-                    }
-                  >
-                    <span
-                      className={`chevron ${
-                        collapsedGroups.has(MUSTDO_GROUP_KEY) ? 'collapsed' : ''
-                      }`}
-                    >
-                      ▾
-                    </span>
-                  </button>
-                  <div className="activity-main">
-                    <div className="activity-title">★ Must do</div>
-                  </div>
-                </div>
-                {!collapsedGroups.has(MUSTDO_GROUP_KEY) && (
-                  <div className="activity-grid">
-                    {mustDoChildren.map((child) => (
-                      <div
-                        key={child.id}
-                        className={`activity-card status-${child.status}`}
-                      >
-                        <ActivityRow
-                          activity={child}
-                          compact
-                          categoryOptions={grouped.categories}
-                          onStatusChange={(s) =>
-                            updateActivity(child.id, { status: s })
-                          }
-                          onParentChange={(p) =>
-                            updateActivity(child.id, { parentId: p })
-                          }
-                          onToggleMustDo={() =>
-                            updateActivity(child.id, { mustDo: !child.mustDo })
-                          }
-                          onDelete={() => deleteActivity(child.id)}
-                          onEdit={(patch) => updateActivity(child.id, patch)}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
+            <VirtualCategoryBlock
+              title="★ Must do"
+              items={mustDoChildren}
+              categoryOptions={grouped.categories}
+              collapsed={collapsedGroups.has(MUSTDO_GROUP_KEY)}
+              onToggleCollapse={() => toggleGroup(MUSTDO_GROUP_KEY)}
+              onStatusChange={(id, s) => updateActivity(id, { status: s })}
+              onParentChange={(id, p) => updateActivity(id, { parentId: p })}
+              onToggleMustDo={(id) => {
+                const a = activities.find((x) => x.id === id)
+                if (a) updateActivity(id, { mustDo: !a.mustDo })
+              }}
+              onDelete={(id) => deleteActivity(id)}
+              onEdit={(id, patch) => updateActivity(id, patch)}
+              className="mustdo-category"
+            />
+
+            {pinActivities.length > 0 && (
+              <div className="groupby-toggle">
+                <button
+                  type="button"
+                  className={groupBy === 'category' ? 'active' : ''}
+                  onClick={() => setGroupBy('category')}
+                >
+                  By category
+                </button>
+                <button
+                  type="button"
+                  className={groupBy === 'neighbourhood' ? 'active' : ''}
+                  onClick={() => setGroupBy('neighbourhood')}
+                >
+                  By neighbourhood
+                </button>
               </div>
             )}
 
-            {grouped.categories.map((cat) => {
+            {groupBy === 'neighbourhood' &&
+              neighbourhoodGroups.map(([name, items]) => (
+                <VirtualCategoryBlock
+                  key={name}
+                  title={name}
+                  items={items}
+                  categoryOptions={grouped.categories}
+                  collapsed={collapsedGroups.has(`nbhd:${name}`)}
+                  onToggleCollapse={() => toggleGroup(`nbhd:${name}`)}
+                  onStatusChange={(id, s) => updateActivity(id, { status: s })}
+                  onParentChange={(id, p) => updateActivity(id, { parentId: p })}
+                  onToggleMustDo={(id) => {
+                    const a = activities.find((x) => x.id === id)
+                    if (a) updateActivity(id, { mustDo: !a.mustDo })
+                  }}
+                  onDelete={(id) => deleteActivity(id)}
+                  onEdit={(id, patch) => updateActivity(id, patch)}
+                />
+              ))}
+
+            {groupBy === 'category' && grouped.categories.map((cat) => {
               const children = grouped.childrenByCategory.get(cat.id) ?? []
               const collapsed = collapsedGroups.has(cat.id)
               return (
@@ -768,22 +873,24 @@ export default function ActivitiesTab() {
               )
             })}
 
-            <ul className="activity-list">
-              {grouped.ungrouped.map((a) => (
-                <li key={a.id} className={`activity-item status-${a.status}`}>
-                  <ActivityRow
-                    activity={a}
-                    compact={false}
-                    categoryOptions={grouped.categories}
-                    onStatusChange={(s) => updateActivity(a.id, { status: s })}
-                    onParentChange={(p) => updateActivity(a.id, { parentId: p })}
-                    onToggleMustDo={() => updateActivity(a.id, { mustDo: !a.mustDo })}
-                    onDelete={() => deleteActivity(a.id)}
-                    onEdit={(patch) => updateActivity(a.id, patch)}
-                  />
-                </li>
-              ))}
-            </ul>
+            {groupBy === 'category' && (
+              <ul className="activity-list">
+                {grouped.ungrouped.map((a) => (
+                  <li key={a.id} className={`activity-item status-${a.status}`}>
+                    <ActivityRow
+                      activity={a}
+                      compact={false}
+                      categoryOptions={grouped.categories}
+                      onStatusChange={(s) => updateActivity(a.id, { status: s })}
+                      onParentChange={(p) => updateActivity(a.id, { parentId: p })}
+                      onToggleMustDo={() => updateActivity(a.id, { mustDo: !a.mustDo })}
+                      onDelete={() => deleteActivity(a.id)}
+                      onEdit={(patch) => updateActivity(a.id, patch)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </section>

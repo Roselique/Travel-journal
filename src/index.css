@@ -908,6 +908,28 @@ h3 {
   max-width: 640px;
 }
 
+.groupby-toggle {
+  display: flex;
+  gap: 0.5em;
+  margin-top: 1.2em;
+}
+
+.groupby-toggle button {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35em 0.9em;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.groupby-toggle button.active {
+  background: var(--bg-panel-2);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 .activity-category {
   margin-top: 1.2em;
 }
