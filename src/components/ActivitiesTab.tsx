@@ -22,6 +22,7 @@ function ActivityRow({
   categoryOptions,
   onStatusChange,
   onParentChange,
+  onToggleMustDo,
   onDelete,
   onEdit,
 }: {
@@ -30,6 +31,7 @@ function ActivityRow({
   categoryOptions: Activity[]
   onStatusChange: (status: ActivityStatus) => void
   onParentChange: (parentId: string) => void
+  onToggleMustDo: () => void
   onDelete: () => void
   onEdit: (patch: {
     title: string
@@ -44,6 +46,7 @@ function ActivityRow({
   }) => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const [title, setTitle] = useState(activity.title)
   const [notes, setNotes] = useState(activity.notes)
   const [date, setDate] = useState(activity.date)
@@ -165,47 +168,73 @@ function ActivityRow({
   return (
     <>
       <div className="activity-main">
-        <div className="activity-title">{activity.title}</div>
-        {activity.notes && <div className="activity-notes">{activity.notes}</div>}
-        {(activity.date || timeRange || activity.price) && (
-          <div className="activity-date">
-            {[activity.date, timeRange, activity.price].filter(Boolean).join(' · ')}
-          </div>
-        )}
-        {activity.district && <div className="activity-place">{activity.district}</div>}
-        {transportLine && <div className="activity-transport">{transportLine}</div>}
-      </div>
-      <div className={compact ? 'activity-controls compact' : 'activity-controls'}>
-        <select
-          value={activity.status}
-          onChange={(e) => onStatusChange(e.target.value as ActivityStatus)}
-        >
-          {STATUS_ORDER.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-        {categoryOptions.length > 0 && (
-          <select
-            value={activity.parentId}
-            onChange={(e) => onParentChange(e.target.value)}
+        <div className="activity-title-row">
+          <button
+            type="button"
+            className="chevron-btn"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand activity' : 'Collapse activity'}
           >
-            <option value="">No category</option>
-            {categoryOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
+            <span className={`chevron ${collapsed ? 'collapsed' : ''}`}>▾</span>
+          </button>
+          <button
+            type="button"
+            className={`must-do-star ${activity.mustDo ? 'active' : ''}`}
+            onClick={onToggleMustDo}
+            aria-pressed={activity.mustDo}
+            title={activity.mustDo ? 'Must do - click to unmark' : 'Mark as must do'}
+          >
+            ★
+          </button>
+          <div className="activity-title">{activity.title}</div>
+        </div>
+        {!collapsed && (
+          <>
+            {activity.notes && <div className="activity-notes">{activity.notes}</div>}
+            {(activity.date || timeRange || activity.price) && (
+              <div className="activity-date">
+                {[activity.date, timeRange, activity.price].filter(Boolean).join(' · ')}
+              </div>
+            )}
+            {activity.district && <div className="activity-place">{activity.district}</div>}
+            {transportLine && <div className="activity-transport">{transportLine}</div>}
+          </>
+        )}
+      </div>
+      {!collapsed && (
+        <div className={compact ? 'activity-controls compact' : 'activity-controls'}>
+          <select
+            value={activity.status}
+            onChange={(e) => onStatusChange(e.target.value as ActivityStatus)}
+          >
+            {STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
               </option>
             ))}
           </select>
-        )}
-        <button type="button" className="small" onClick={startEdit}>
-          Edit
-        </button>
-        <button type="button" className="danger small" onClick={onDelete}>
-          Delete
-        </button>
-      </div>
+          {categoryOptions.length > 0 && (
+            <select
+              value={activity.parentId}
+              onChange={(e) => onParentChange(e.target.value)}
+            >
+              <option value="">No category</option>
+              {categoryOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          )}
+          <button type="button" className="small" onClick={startEdit}>
+            Edit
+          </button>
+          <button type="button" className="danger small" onClick={onDelete}>
+            Delete
+          </button>
+        </div>
+      )}
     </>
   )
 }
@@ -284,6 +313,7 @@ export default function ActivitiesTab() {
   const [walkTime, setWalkTime] = useState('')
   const [parentId, setParentId] = useState('')
   const [status, setStatus] = useState<ActivityStatus>('idea')
+  const [mustDo, setMustDo] = useState(false)
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
     () => new Set(),
@@ -432,6 +462,7 @@ export default function ActivitiesTab() {
                   walkTime: '',
                   parentId: '',
                   isCategory: true,
+                  mustDo: false,
                   status: 'idea',
                 })
                 setCategoryTitle('')
@@ -471,6 +502,7 @@ export default function ActivitiesTab() {
                   walkTime: walkTime.trim(),
                   parentId,
                   isCategory: false,
+                  mustDo,
                   status,
                 })
                 setTitle('')
@@ -484,6 +516,7 @@ export default function ActivitiesTab() {
                 setWalkTime('')
                 setParentId('')
                 setStatus('idea')
+                setMustDo(false)
               }}
             >
               <input
@@ -562,6 +595,14 @@ export default function ActivitiesTab() {
                   ))}
                 </select>
               </div>
+              <label className="must-do-checkbox">
+                <input
+                  type="checkbox"
+                  checked={mustDo}
+                  onChange={(e) => setMustDo(e.target.checked)}
+                />
+                Must do
+              </label>
               <textarea
                 placeholder="Notes (optional)"
                 value={notes}
@@ -647,6 +688,9 @@ export default function ActivitiesTab() {
                             onParentChange={(p) =>
                               updateActivity(child.id, { parentId: p })
                             }
+                            onToggleMustDo={() =>
+                              updateActivity(child.id, { mustDo: !child.mustDo })
+                            }
                             onDelete={() => deleteActivity(child.id)}
                             onEdit={(patch) => updateActivity(child.id, patch)}
                           />
@@ -667,6 +711,7 @@ export default function ActivitiesTab() {
                     categoryOptions={grouped.categories}
                     onStatusChange={(s) => updateActivity(a.id, { status: s })}
                     onParentChange={(p) => updateActivity(a.id, { parentId: p })}
+                    onToggleMustDo={() => updateActivity(a.id, { mustDo: !a.mustDo })}
                     onDelete={() => deleteActivity(a.id)}
                     onEdit={(patch) => updateActivity(a.id, patch)}
                   />

@@ -963,8 +963,40 @@ h3 {
   border-left-color: #ffd43b;
 }
 
+.activity-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
 .activity-title {
   font-weight: 600;
+}
+
+.must-do-star {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-size: 1.3em;
+  line-height: 1;
+  color: var(--border);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.must-do-star.active {
+  color: #ffd43b;
+  text-shadow: 0 0 6px rgba(255, 212, 59, 0.6);
+}
+
+.must-do-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.9em;
+  color: var(--text-dim);
+  cursor: pointer;
 }
 
 .activity-notes {

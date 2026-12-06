@@ -54,6 +54,7 @@ export interface Activity {
   walkTime: string // free-form walk time from the hub, e.g. "5 min", empty if unset
   parentId: string // id of a category activity (e.g. "Museums"), empty if ungrouped
   isCategory: boolean // a pure grouping header created via the category form
+  mustDo: boolean // flagged as a top priority
   status: ActivityStatus
   createdAt: number
 }
@@ -318,7 +319,7 @@ export const useTravelStore = create<TravelState>()(
     }),
     {
       name: 'travel-journal-storage',
-      version: 14,
+      version: 15,
       migrate: (persisted) => {
         const state = persisted as {
           pins?: Pin[]
@@ -352,6 +353,7 @@ export const useTravelStore = create<TravelState>()(
             district: a.district ?? '',
             transportHub: a.transportHub ?? '',
             walkTime: a.walkTime ?? '',
+            mustDo: a.mustDo ?? false,
           }))
         }
         // The Speculations & Wishes tab was replaced by day planning -
