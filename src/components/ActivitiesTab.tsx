@@ -10,6 +10,11 @@ const STATUS_LABEL: Record<ActivityStatus, string> = {
 
 const STATUS_ORDER: ActivityStatus[] = ['planned', 'idea', 'done']
 
+// Reserved collapsedGroups key for the virtual "Must do" category - it isn't
+// a real Activity, just an auto-collected view of starred ones, so it can't
+// collide with a real category's id.
+const MUSTDO_GROUP_KEY = '__mustdo__'
+
 // Shared row content for an ungrouped/grouped activity. `compact` switches
 // from the wide "content left, controls right" row (used for ungrouped
 // activities and category headers) to a narrow stacked card (used for
@@ -20,7 +25,6 @@ function ActivityRow({
   activity,
   compact,
   categoryOptions,
-  locationLabel,
   onStatusChange,
   onParentChange,
   onToggleMustDo,
@@ -30,7 +34,6 @@ function ActivityRow({
   activity: Activity
   compact: boolean
   categoryOptions: Activity[]
-  locationLabel?: string
   onStatusChange: (status: ActivityStatus) => void
   onParentChange: (parentId: string) => void
   onToggleMustDo: () => void
@@ -170,9 +173,6 @@ function ActivityRow({
   return (
     <>
       <div className="activity-main">
-        {locationLabel && (
-          <div className="activity-location-tag">{locationLabel}</div>
-        )}
         <div className="activity-title-row">
           <button
             type="button"
@@ -303,7 +303,6 @@ export default function ActivitiesTab() {
     pins[0]?.id ?? null,
   )
   const [locationSearch, setLocationSearch] = useState('')
-  const [showMustDo, setShowMustDo] = useState(false)
 
   const [categoryTitle, setCategoryTitle] = useState('')
   const [categoryNotes, setCategoryNotes] = useState('')
@@ -381,17 +380,9 @@ export default function ActivitiesTab() {
   const countFor = (pinId: string) =>
     activities.filter((a) => a.pinId === pinId).length
 
-  const mustDoActivities = useMemo(
-    () =>
-      activities
-        .filter((a) => a.mustDo && !a.isCategory)
-        .sort((a, b) => {
-          if (a.date && b.date) return a.date.localeCompare(b.date)
-          if (a.date) return -1
-          if (b.date) return 1
-          return a.createdAt - b.createdAt
-        }),
-    [activities],
+  const mustDoChildren = useMemo(
+    () => pinActivities.filter((a) => a.mustDo && !a.isCategory),
+    [pinActivities],
   )
 
   const groupedLocations = useMemo(() => {
@@ -427,15 +418,6 @@ export default function ActivitiesTab() {
     <div className="activities-tab">
       <aside className="location-list">
         <h3>Locations</h3>
-        <button
-          type="button"
-          className={`location-item mustdo-filter ${showMustDo ? 'active' : ''}`}
-          onClick={() => setShowMustDo(true)}
-        >
-          <span className="must-do-star static">★</span>
-          <span className="location-name">Must do</span>
-          <span className="count">{mustDoActivities.length}</span>
-        </button>
         <input
           className="search"
           placeholder="Search locations..."
@@ -453,12 +435,9 @@ export default function ActivitiesTab() {
                 <li
                   key={p.id}
                   className={`location-item ${
-                    !showMustDo && p.id === selectedPinId ? 'active' : ''
+                    p.id === selectedPinId ? 'active' : ''
                   }`}
-                  onClick={() => {
-                    setShowMustDo(false)
-                    setSelectedPinId(p.id)
-                  }}
+                  onClick={() => setSelectedPinId(p.id)}
                 >
                   <span className="dot" style={{ background: p.color }} />
                   <span className="location-name">{p.name}</span>
@@ -471,43 +450,7 @@ export default function ActivitiesTab() {
       </aside>
 
       <section className="activities-panel">
-        {showMustDo && (
-          <>
-            <h2>★ Must do</h2>
-            {mustDoActivities.length === 0 && (
-              <p className="empty">
-                No must-do activities yet. Star one from a location to see it
-                here.
-              </p>
-            )}
-            <ul className="activity-list">
-              {mustDoActivities.map((a) => {
-                const pin = pins.find((p) => p.id === a.pinId)
-                const categoryOptions = activities.filter(
-                  (c) => c.isCategory && c.pinId === a.pinId,
-                )
-                return (
-                  <li key={a.id} className={`activity-item status-${a.status}`}>
-                    <ActivityRow
-                      activity={a}
-                      compact={false}
-                      categoryOptions={categoryOptions}
-                      locationLabel={pin?.name}
-                      onStatusChange={(s) => updateActivity(a.id, { status: s })}
-                      onParentChange={(p) => updateActivity(a.id, { parentId: p })}
-                      onToggleMustDo={() =>
-                        updateActivity(a.id, { mustDo: !a.mustDo })
-                      }
-                      onDelete={() => deleteActivity(a.id)}
-                      onEdit={(patch) => updateActivity(a.id, patch)}
-                    />
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        )}
-        {!showMustDo && selectedPin && (
+        {selectedPin && (
           <>
             <h2>{selectedPin.name}</h2>
 
@@ -683,6 +626,62 @@ export default function ActivitiesTab() {
 
             {pinActivities.length === 0 && (
               <p className="empty">No activities planned yet.</p>
+            )}
+
+            {mustDoChildren.length > 0 && (
+              <div className="activity-category mustdo-category">
+                <div className="activity-item activity-category-header">
+                  <button
+                    type="button"
+                    className="chevron-btn"
+                    onClick={() => toggleGroup(MUSTDO_GROUP_KEY)}
+                    aria-expanded={!collapsedGroups.has(MUSTDO_GROUP_KEY)}
+                    aria-label={
+                      collapsedGroups.has(MUSTDO_GROUP_KEY)
+                        ? 'Expand category'
+                        : 'Collapse category'
+                    }
+                  >
+                    <span
+                      className={`chevron ${
+                        collapsedGroups.has(MUSTDO_GROUP_KEY) ? 'collapsed' : ''
+                      }`}
+                    >
+                      ▾
+                    </span>
+                  </button>
+                  <div className="activity-main">
+                    <div className="activity-title">★ Must do</div>
+                  </div>
+                </div>
+                {!collapsedGroups.has(MUSTDO_GROUP_KEY) && (
+                  <div className="activity-grid">
+                    {mustDoChildren.map((child) => (
+                      <div
+                        key={child.id}
+                        className={`activity-card status-${child.status}`}
+                      >
+                        <ActivityRow
+                          activity={child}
+                          compact
+                          categoryOptions={grouped.categories}
+                          onStatusChange={(s) =>
+                            updateActivity(child.id, { status: s })
+                          }
+                          onParentChange={(p) =>
+                            updateActivity(child.id, { parentId: p })
+                          }
+                          onToggleMustDo={() =>
+                            updateActivity(child.id, { mustDo: !child.mustDo })
+                          }
+                          onDelete={() => deleteActivity(child.id)}
+                          onEdit={(patch) => updateActivity(child.id, patch)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             {grouped.categories.map((cat) => {
