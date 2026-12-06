@@ -148,6 +148,30 @@ h3 {
   border-color: var(--border);
 }
 
+.backup-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.import-error {
+  color: #ff6b6b;
+  font-size: 0.85em;
+  max-width: 220px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .app-main {
   flex: 1;
   min-height: 0;
