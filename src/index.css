@@ -751,6 +751,15 @@ h3 {
   border: 1px solid var(--accent);
 }
 
+.mustdo-filter {
+  width: 100%;
+  background: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  margin-bottom: 0.8em;
+}
+
 .location-name {
   flex: 1;
   overflow: hidden;
@@ -1012,6 +1021,22 @@ h3 {
 .must-do-star.active {
   color: #ffd43b;
   text-shadow: 0 0 6px rgba(255, 212, 59, 0.6);
+}
+
+.must-do-star.static {
+  color: #ffd43b;
+  text-shadow: 0 0 6px rgba(255, 212, 59, 0.6);
+  font-size: 1.1em;
+  flex-shrink: 0;
+}
+
+.activity-location-tag {
+  color: var(--accent);
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.2em;
 }
 
 .must-do-checkbox {

@@ -20,6 +20,7 @@ function ActivityRow({
   activity,
   compact,
   categoryOptions,
+  locationLabel,
   onStatusChange,
   onParentChange,
   onToggleMustDo,
@@ -29,6 +30,7 @@ function ActivityRow({
   activity: Activity
   compact: boolean
   categoryOptions: Activity[]
+  locationLabel?: string
   onStatusChange: (status: ActivityStatus) => void
   onParentChange: (parentId: string) => void
   onToggleMustDo: () => void
@@ -168,6 +170,9 @@ function ActivityRow({
   return (
     <>
       <div className="activity-main">
+        {locationLabel && (
+          <div className="activity-location-tag">{locationLabel}</div>
+        )}
         <div className="activity-title-row">
           <button
             type="button"
@@ -298,6 +303,7 @@ export default function ActivitiesTab() {
     pins[0]?.id ?? null,
   )
   const [locationSearch, setLocationSearch] = useState('')
+  const [showMustDo, setShowMustDo] = useState(false)
 
   const [categoryTitle, setCategoryTitle] = useState('')
   const [categoryNotes, setCategoryNotes] = useState('')
@@ -375,6 +381,19 @@ export default function ActivitiesTab() {
   const countFor = (pinId: string) =>
     activities.filter((a) => a.pinId === pinId).length
 
+  const mustDoActivities = useMemo(
+    () =>
+      activities
+        .filter((a) => a.mustDo && !a.isCategory)
+        .sort((a, b) => {
+          if (a.date && b.date) return a.date.localeCompare(b.date)
+          if (a.date) return -1
+          if (b.date) return 1
+          return a.createdAt - b.createdAt
+        }),
+    [activities],
+  )
+
   const groupedLocations = useMemo(() => {
     const q = locationSearch.trim().toLowerCase()
     const filtered = q
@@ -408,6 +427,15 @@ export default function ActivitiesTab() {
     <div className="activities-tab">
       <aside className="location-list">
         <h3>Locations</h3>
+        <button
+          type="button"
+          className={`location-item mustdo-filter ${showMustDo ? 'active' : ''}`}
+          onClick={() => setShowMustDo(true)}
+        >
+          <span className="must-do-star static">★</span>
+          <span className="location-name">Must do</span>
+          <span className="count">{mustDoActivities.length}</span>
+        </button>
         <input
           className="search"
           placeholder="Search locations..."
@@ -425,9 +453,12 @@ export default function ActivitiesTab() {
                 <li
                   key={p.id}
                   className={`location-item ${
-                    p.id === selectedPinId ? 'active' : ''
+                    !showMustDo && p.id === selectedPinId ? 'active' : ''
                   }`}
-                  onClick={() => setSelectedPinId(p.id)}
+                  onClick={() => {
+                    setShowMustDo(false)
+                    setSelectedPinId(p.id)
+                  }}
                 >
                   <span className="dot" style={{ background: p.color }} />
                   <span className="location-name">{p.name}</span>
@@ -440,7 +471,43 @@ export default function ActivitiesTab() {
       </aside>
 
       <section className="activities-panel">
-        {selectedPin && (
+        {showMustDo && (
+          <>
+            <h2>★ Must do</h2>
+            {mustDoActivities.length === 0 && (
+              <p className="empty">
+                No must-do activities yet. Star one from a location to see it
+                here.
+              </p>
+            )}
+            <ul className="activity-list">
+              {mustDoActivities.map((a) => {
+                const pin = pins.find((p) => p.id === a.pinId)
+                const categoryOptions = activities.filter(
+                  (c) => c.isCategory && c.pinId === a.pinId,
+                )
+                return (
+                  <li key={a.id} className={`activity-item status-${a.status}`}>
+                    <ActivityRow
+                      activity={a}
+                      compact={false}
+                      categoryOptions={categoryOptions}
+                      locationLabel={pin?.name}
+                      onStatusChange={(s) => updateActivity(a.id, { status: s })}
+                      onParentChange={(p) => updateActivity(a.id, { parentId: p })}
+                      onToggleMustDo={() =>
+                        updateActivity(a.id, { mustDo: !a.mustDo })
+                      }
+                      onDelete={() => deleteActivity(a.id)}
+                      onEdit={(patch) => updateActivity(a.id, patch)}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+        {!showMustDo && selectedPin && (
           <>
             <h2>{selectedPin.name}</h2>
 
